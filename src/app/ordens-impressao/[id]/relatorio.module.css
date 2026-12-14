@@ -1,0 +1,304 @@
+.pagina {
+  min-height: 100vh;
+  padding: 20px;
+  background: #e2e8f0;
+  color: #111;
+}
+
+.acoes {
+  max-width: 186mm;
+  margin: 0 auto 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.orientacao {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: #475569;
+}
+
+.documento {
+  margin: 0 auto;
+  padding: 10mm;
+  background: white;
+  color: #111;
+  font: 11pt/1.35 Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.a4 {
+  width: 100%;
+  max-width: 210mm;
+  min-height: 250mm;
+}
+
+.termica {
+  width: 72mm;
+  max-width: 100%;
+  padding: 2mm;
+  font-size: 9pt;
+}
+
+.cabecalho {
+  text-align: center;
+  border-bottom: 1px solid #222;
+  padding-bottom: 4mm;
+}
+
+.cabecalhoComLogo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 2.2fr) minmax(0, 1.4fr);
+  align-items: start;
+  gap: 2mm;
+}
+
+.logo {
+  display: block;
+  width: 100%;
+  height: 30.8mm;
+  object-fit: contain;
+  object-position: left top;
+}
+
+.cabecalho h1 {
+  font-size: 1.35em;
+  font-weight: bold;
+}
+
+.cabecalho h2 {
+  margin-top: 3mm;
+  font-size: 1.15em;
+  font-weight: bold;
+}
+
+.secao {
+  border-bottom: 1px solid #aaa;
+  padding: 3mm 0;
+}
+
+.secao h3 {
+  margin-bottom: 1mm;
+  font-size: 1em;
+  font-weight: bold;
+}
+
+.linhas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1mm 5mm;
+}
+
+.termica .linhas {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.texto {
+  white-space: pre-wrap;
+}
+
+.item {
+  padding: 2mm 0;
+  border-bottom: 1px dotted #bbb;
+  break-inside: avoid;
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.valores {
+  text-align: right;
+  padding-top: 3mm;
+}
+
+.total {
+  font-size: 1.15em;
+  font-weight: bold;
+}
+
+.assinaturas {
+  display: flex;
+  gap: 10mm;
+  padding-top: 16mm;
+}
+
+.assinaturas p {
+  flex: 1;
+  border-top: 1px solid #222;
+  text-align: center;
+  padding-top: 2mm;
+}
+
+.termica .assinaturas {
+  flex-direction: column;
+  gap: 12mm;
+}
+
+.condicoes {
+  padding-top: 5mm;
+  font-size: 0.9em;
+}
+
+.condicoes h3 {
+  margin-bottom: 2mm;
+  font-size: 1em;
+  font-weight: bold;
+}
+
+.condicoes p {
+  margin-top: 1.5mm;
+}
+
+.a4 {
+  color: #17212b;
+  font-size: 10pt;
+  line-height: 1.35;
+}
+
+.a4 .cabecalho {
+  border-bottom: 2px solid #253b4c;
+  padding-bottom: 4mm;
+}
+
+.a4 .cabecalho h1 {
+  font-size: 1.25em;
+  line-height: 1.2;
+}
+
+.a4 .cabecalho h2 {
+  margin-top: 4mm;
+  font-size: 1.65em;
+  line-height: 1.15;
+  color: #142a39;
+}
+
+.a4 .status {
+  display: inline-block;
+  margin-top: 2mm;
+  padding: 1mm 3mm;
+  border: 1px solid #aebcc3;
+  border-radius: 2mm;
+  font-size: 0.9em;
+  font-weight: bold;
+}
+
+.a4 .secao {
+  padding: 2mm 0;
+  border-bottom: 1px solid #c5cdd1;
+}
+
+.a4 .secao h3 {
+  margin-bottom: 1.5mm;
+  padding-left: 2.5mm;
+  border-left: 2px solid #20766b;
+  color: #1c3e42;
+  font-size: 0.9em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.a4 .linhas {
+  gap: 1.5mm 6mm;
+}
+
+.a4 .secao strong {
+  color: #344a55;
+}
+
+.tabelaItens {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.tabelaItens th,
+.tabelaItens td {
+  padding: 1.5mm 2mm;
+  border-bottom: 1px solid #d5dcdf;
+  vertical-align: top;
+  text-align: left;
+}
+
+.tabelaItens th {
+  border-bottom: 1px solid #70838b;
+  color: #344a55;
+  font-size: 0.85em;
+  text-transform: uppercase;
+}
+
+.tabelaItens th:not(:first-child),
+.tabelaItens td:not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabelaItens tr {
+  break-inside: avoid;
+}
+
+.tipoItem {
+  display: block;
+  color: #526871;
+  font-size: 0.85em;
+}
+
+.a4 .valores {
+  width: min(100%, 70mm);
+  margin-left: auto;
+  padding-top: 2mm;
+}
+
+.a4 .total {
+  margin-top: 2mm;
+  padding-top: 2mm;
+  border-top: 1px solid #70838b;
+  color: #142a39;
+}
+
+.a4 .assinaturas {
+  padding-top: 16mm;
+  font-size: 0.9em;
+  break-inside: avoid;
+}
+
+.a4 .condicoes {
+  margin-top: 5mm;
+  padding-top: 3mm;
+  border-top: 1px solid #c5cdd1;
+  color: #40515a;
+  font-size: 0.82em;
+}
+
+.a4 .condicoes h3 {
+  margin-bottom: 1mm;
+  color: #253b4c;
+}
+
+.a4 .condicoes p {
+  margin-top: 1mm;
+}
+
+@media print {
+  .pagina {
+    min-height: 0;
+    padding: 0;
+    background: white;
+  }
+
+  .acoes {
+    display: none;
+  }
+
+  .documento {
+    margin: 0 auto;
+    padding: 0;
+    min-height: 0;
+  }
+
+  .termica {
+    padding: 0;
+  }
+}
