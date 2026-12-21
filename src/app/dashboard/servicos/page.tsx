@@ -3,7 +3,8 @@ import { z } from "zod";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { dashboardContext } from "@/lib/dashboard";
 import { currency } from "@/lib/formats";
-import { withTenant } from "@/lib/tenant";
+import { withTenantPageRole } from "@/lib/tenant-page";
+import { perfisOperacionais } from "@/lib/perfis-acesso";
 import { excluirServico, salvarServico } from "../catalogo-actions";
 
 type Props = { searchParams: Promise<{ q?: string; editar?: string; erro?: string; salvo?: string; excluido?: string }> };
@@ -12,7 +13,7 @@ export default async function ServicosPage({ searchParams }: Props) {
   const { usuarioId, empresaId } = await dashboardContext();
   const { q, editar, erro, salvo, excluido } = await searchParams;
   const editId = z.string().uuid().safeParse(editar);
-  const { servicos, atual } = await withTenant(usuarioId, empresaId, async (tx) => ({
+  const { servicos, atual } = await withTenantPageRole(usuarioId, empresaId, perfisOperacionais, async (tx) => ({
     servicos: await tx.servicoCatalogo.findMany({
       where: { empresaId, ...(q ? { OR: [
         { nome: { contains: q, mode: "insensitive" } },

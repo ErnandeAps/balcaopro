@@ -16,12 +16,21 @@ export function EquipamentoFields({ modelos, veiculos, objetoInicial, misto, edi
   const [objetoId, setObjetoId] = useState(objetoInicial?.id ?? "");
   const [modeloId, setModeloId] = useState("");
   const [serie, setSerie] = useState(objetoInicial?.tipo === "EQUIPAMENTO" ? objetoInicial.identificadorPrincipal : "");
+  const [buscaModelo, setBuscaModelo] = useState("");
   const objeto = veiculos.find((item) => item.id === objetoId) ?? (objetoInicial?.id === objetoId ? objetoInicial : null);
   const modelo = modelos.find((item) => item.id === modeloId);
   const equipamentoExistente = objeto?.tipo === "EQUIPAMENTO";
+  const normalizar = (valor: string) => valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+  const termo = normalizar(buscaModelo.trim());
+  const corresponde = (item: Modelo) => normalizar(`${item.descricao} · ${item.modelo} · ${item.marca}`).includes(termo);
+  const modelosFiltrados = modelos.filter((item) => item.id === modeloId || corresponde(item));
 
   return <>
-    <label className="form-label">Modelos do equipamento
+    <div className="grid min-w-0 gap-4 md:col-span-2 md:grid-cols-2 xl:col-span-6">
+      {editavel && <label className="form-label">Buscar modelo do equipamento
+        <input className="form-input" type="search" value={buscaModelo} onChange={(event) => setBuscaModelo(event.target.value)} placeholder="Digite parte da descrição, modelo ou marca" />
+      </label>}
+      <label className={`form-label min-w-0${editavel ? "" : " md:col-span-2"}`}>Modelos do equipamento
       <select className="form-input" name="equipamentoCatalogoId" value={modeloId} disabled={!editavel} onChange={(event) => {
         setModeloId(event.target.value);
         if (event.target.value) {
@@ -33,11 +42,13 @@ export function EquipamentoFields({ modelos, veiculos, objetoInicial, misto, edi
         }
       }}>
         <option value="">{objeto ? [objeto.descricao, objeto.modelo].filter(Boolean).join(" · ") || "Não informado" : "Selecione"}</option>
-        {modelos.map((item) => <option value={item.id} key={item.id}>{item.descricao} · {item.modelo} · {item.marca}</option>)}
+        {modelosFiltrados.map((item) => <option value={item.id} key={item.id}>{item.descricao} · {item.modelo} · {item.marca}</option>)}
       </select>
-    </label>
-    <label className="form-label">Marca<input className="form-input" value={modelo?.marca ?? objeto?.marca ?? ""} readOnly /></label>
-    {misto && <label className="form-label">Veículo
+      </label>
+      {termo && !modelos.some(corresponde) && <p className="text-xs text-slate-500 md:col-span-2" role="status">Nenhum modelo encontrado.{modeloId ? " A seleção atual foi mantida." : ""}</p>}
+    </div>
+    <label className="form-label min-w-0 xl:col-span-2">Marca<input className="form-input" style={{ width: "min(100%, calc(20ch + 1.5rem))" }} value={modelo?.marca ?? objeto?.marca ?? ""} readOnly /></label>
+    {misto && <label className="form-label min-w-0 xl:col-span-3">Veículo
       <select className="form-input" value={objeto?.tipo === "VEICULO" ? objetoId : ""} disabled={!editavel} onChange={(event) => {
         setObjetoId(event.target.value);
         if (event.target.value) {
@@ -51,22 +62,22 @@ export function EquipamentoFields({ modelos, veiculos, objetoInicial, misto, edi
     </label>}
     {equipamentoExistente ? <>
       {editavel && <input type="hidden" name="objetoId" value={objetoId} />}
-      <label className="form-label">Série / IMEI<input className="form-input" name={editavel ? "equipamentoSerie" : undefined} value={serie} maxLength={100} required disabled={!editavel} onChange={(event) => setSerie(event.target.value)} /></label>
+      <label className="form-label min-w-0 xl:col-span-2">Série / IMEI<input className="form-input" style={{ width: "min(100%, calc(20ch + 1.5rem))" }} name={editavel ? "equipamentoSerie" : undefined} value={serie} maxLength={100} required disabled={!editavel} onChange={(event) => setSerie(event.target.value)} /></label>
       {editavel && <>
         <input type="hidden" name="equipamentoMarca" value="" />
         <input type="hidden" name="equipamentoModelo" value="" />
       </>}
     </> : editavel && <>
       <input type="hidden" name="objetoId" value={objetoId} />
-      <label className="form-label">Série / IMEI do novo equipamento
-        <input className="form-input" name="equipamentoSerie" maxLength={100} value={serie} required={Boolean(modeloId)} onChange={(event) => {
+      <label className="form-label min-w-0 xl:col-span-2">Série / IMEI do novo equipamento
+        <input className="form-input" style={{ width: "min(100%, calc(20ch + 1.5rem))" }} name="equipamentoSerie" maxLength={100} value={serie} required={Boolean(modeloId)} onChange={(event) => {
           setSerie(event.target.value);
           if (event.target.value && objeto?.tipo === "VEICULO") setObjetoId("");
         }} />
       </label>
       <input type="hidden" name="equipamentoMarca" value="" />
       <input type="hidden" name="equipamentoModelo" value="" />
-      <p className="text-sm text-slate-500 md:col-span-2 xl:col-span-3">Para cadastrar um novo equipamento, escolha um modelo e informe a série ou IMEI.</p>
+      <p className="text-sm text-slate-500 md:col-span-2 xl:col-span-12">Para cadastrar um novo equipamento, escolha um modelo e informe a série ou IMEI.</p>
     </>}
   </>;
 }

@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { dashboardContext } from "@/lib/dashboard";
 import { buscarRelatorioOs } from "@/lib/ordem-relatorio";
-import { withTenant } from "@/lib/tenant";
+import { withTenantPageRole } from "@/lib/tenant-page";
+import { perfisOrdens } from "@/lib/perfis-acesso";
 import { CabecalhoEmpresa } from "../cabecalho-empresa";
 import { Imprimir } from "../imprimir";
 import styles from "./recibo.module.css";
@@ -30,7 +31,7 @@ export default async function ReciboEntregaPage({ params, searchParams }: Props)
   if (!z.string().uuid().safeParse(id).success || !["a4", "80mm"].includes(formato)) notFound();
 
   const { usuarioId, empresaId } = await dashboardContext();
-  const dados = await withTenant(usuarioId, empresaId, (tx) => buscarRelatorioOs(tx, empresaId, id));
+  const dados = await withTenantPageRole(usuarioId, empresaId, perfisOrdens, (tx) => buscarRelatorioOs(tx, empresaId, id));
   if (!dados || dados.ordem.status !== "ENTREGUE" || dados.objeto?.tipo !== "EQUIPAMENTO") notFound();
 
   const { ordem, empresa, cliente, objeto } = dados;

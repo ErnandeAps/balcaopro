@@ -7,7 +7,8 @@ import { z } from "zod";
 import { dashboardContext } from "@/lib/dashboard";
 import { documentosOsSchema, salvarDocumentos } from "@/lib/documentos-os";
 import { itemOsSchema, ordemSchema, statusOsSchema } from "@/lib/ordem-validacao";
-import { adicionarItemOs, mudarStatusOs, removerItemOs, salvarOrdem } from "@/lib/ordens";
+import { money } from "@/lib/formats";
+import { adicionarItemOs, atualizarDescontoOs, mudarStatusOs, removerItemOs, salvarOrdem } from "@/lib/ordens";
 import { withTenantRole } from "@/lib/tenant";
 
 const roles = [Perfil.ADMIN_EMPRESA, Perfil.GERENTE, Perfil.ATENDENTE_BALCAO];
@@ -31,6 +32,17 @@ export async function salvarDadosOs(form: FormData) {
   if ("erro" in result) redirect(pagina(id.success ? id.data : null, result.erro));
   atualizar();
   redirect(`${pagina(result.id)}&salvo=1`);
+}
+
+export async function salvarDescontoOs(form: FormData) {
+  const parsed = z.object({ osId: z.string().uuid(), desconto: money }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) redirect(pagina(z.string().uuid().safeParse(form.get("osId")).data ?? null, "dados_invalidos"));
+  const { usuarioId, empresaId } = await dashboardContext();
+  const result = await withTenantRole(usuarioId, empresaId, roles, (tx) =>
+    atualizarDescontoOs(tx, empresaId, parsed.data.osId, parsed.data.desconto));
+  if (result !== "salvo") redirect(pagina(parsed.data.osId, result));
+  atualizar();
+  redirect(`${pagina(parsed.data.osId)}&salvo=1`);
 }
 
 export async function salvarDocumentosOs(form: FormData) {

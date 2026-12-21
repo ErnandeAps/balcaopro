@@ -8,7 +8,7 @@ import { dashboardContext } from "@/lib/dashboard";
 import { money, optionalText, quantity } from "@/lib/formats";
 import { withTenantRole } from "@/lib/tenant";
 
-const roles = [Perfil.ADMIN_EMPRESA, Perfil.GERENTE];
+const roles = [Perfil.ADMIN_EMPRESA, Perfil.GERENTE, Perfil.ATENDENTE_BALCAO];
 const idSchema = z.union([z.literal(""), z.string().uuid()]);
 const pieceSchema = z.object({
   id: idSchema,

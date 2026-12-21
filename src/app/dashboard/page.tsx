@@ -14,7 +14,9 @@ import { auth } from "@/auth";
 import { Prisma } from "@prisma/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { saldoPendente } from "@/lib/financeiro";
-import { getEmpresaSelecionada, SubscriptionBlockedError, withTenant } from "@/lib/tenant";
+import { getEmpresaSelecionada, getUserEmpresas, SubscriptionBlockedError } from "@/lib/tenant";
+import { perfisResumo } from "@/lib/perfis-acesso";
+import { withTenantPageRole } from "@/lib/tenant-page";
 
 const brl = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -36,10 +38,14 @@ export default async function DashboardPage() {
     cookieStore.get("activeEmpresaId")?.value,
   );
   if (!empresa) redirect("/dashboard");
+  const membership = (await getUserEmpresas(session.user.id)).find((item) => item.empresa.id === empresa.id);
+  if (!membership) redirect("/login");
+  if (membership.perfil === "FINANCEIRO") redirect("/dashboard/financeiro");
+  if (membership.perfil === "TECNICO_MECANICO" || membership.perfil === "ATENDENTE_BALCAO") redirect("/dashboard/ordens");
 
   let summary;
   try {
-    summary = await withTenant(session.user.id, empresa.id, async (tx) => {
+    summary = await withTenantPageRole(session.user.id, empresa.id, perfisResumo, async (tx) => {
       const [clientes, ordens, ordensAbertas, pendencias, recentes] =
         await Promise.all([
           tx.cliente.count({ where: { empresaId: empresa.id } }),

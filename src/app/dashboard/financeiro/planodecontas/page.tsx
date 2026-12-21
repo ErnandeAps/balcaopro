@@ -3,7 +3,7 @@ import Link from "next/link";
 import { z } from "zod";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { dashboardContext } from "@/lib/dashboard";
-import { withTenantRole } from "@/lib/tenant";
+import { withTenantPageRole } from "@/lib/tenant-page";
 import { excluirCategoria, salvarCategoria } from "../actions";
 
 type Props = { searchParams: Promise<{ editar?: string; erro?: string; salvo?: string; excluido?: string }> };
@@ -12,7 +12,7 @@ export default async function PlanoDeContas({ searchParams }: Props) {
   const { usuarioId, empresaId } = await dashboardContext();
   const params = await searchParams;
   const id = z.string().uuid().safeParse(params.editar);
-  const categorias = await withTenantRole(usuarioId, empresaId, [Perfil.ADMIN_EMPRESA, Perfil.GERENTE, Perfil.FINANCEIRO],
+  const categorias = await withTenantPageRole(usuarioId, empresaId, [Perfil.ADMIN_EMPRESA, Perfil.GERENTE, Perfil.FINANCEIRO],
     (tx) => tx.categoriaFinanceira.findMany({ where: { empresaId }, orderBy: [{ tipo: "asc" }, { nome: "asc" }] }));
   const atual = id.success ? categorias.find((c) => c.id === id.data) : undefined;
   return <div>

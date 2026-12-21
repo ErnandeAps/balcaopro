@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { dashboardContext } from "@/lib/dashboard";
-import { withTenant } from "@/lib/tenant";
+import { withTenantPageRole } from "@/lib/tenant-page";
+import { perfisOperacionais } from "@/lib/perfis-acesso";
 import { excluirVeiculo, salvarVeiculo } from "./actions";
 import { VeiculoOpcoes } from "./veiculo-opcoes";
 
@@ -30,7 +31,7 @@ export default async function VeiculosPage({ searchParams }: Props) {
   const codigoUuid = z.string().uuid().safeParse(busca);
   const codigoBusca = busca && /^[1-9]\d*$/.test(busca) && Number(busca) <= 2147483647 ? Number(busca) : null;
   const placaBusca = busca?.replace(/[^a-zA-Z0-9]/g, "") ?? "";
-  const { veiculos, clientes, atual, versoes } = await withTenant(usuarioId, empresaId, async (tx) => ({
+  const { veiculos, clientes, atual, versoes } = await withTenantPageRole(usuarioId, empresaId, perfisOperacionais, async (tx) => ({
     veiculos: await tx.objetoAtendimento.findMany({
       where: {
         empresaId, tipo: "VEICULO",

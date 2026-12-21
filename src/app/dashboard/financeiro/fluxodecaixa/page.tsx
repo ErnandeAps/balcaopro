@@ -3,7 +3,7 @@ import Link from "next/link";
 import { dashboardContext } from "@/lib/dashboard";
 import { currency } from "@/lib/formats";
 import { saldoPendente } from "@/lib/financeiro";
-import { withTenantRole } from "@/lib/tenant";
+import { withTenantPageRole } from "@/lib/tenant-page";
 import { salvarConta } from "../actions";
 
 type Props = { searchParams: Promise<{ erro?: string; salvo?: string }> };
@@ -12,7 +12,7 @@ const fmt = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" });
 export default async function FluxoDeCaixa({ searchParams }: Props) {
   const { usuarioId, empresaId } = await dashboardContext();
   const params = await searchParams;
-  const { contas, lancamentos, pagamentos } = await withTenantRole(usuarioId, empresaId,
+  const { contas, lancamentos, pagamentos } = await withTenantPageRole(usuarioId, empresaId,
     [Perfil.ADMIN_EMPRESA, Perfil.GERENTE, Perfil.FINANCEIRO], async (tx) => ({
       contas: await tx.contaFinanceira.findMany({ where: { empresaId }, orderBy: { nome: "asc" } }),
       lancamentos: await tx.lancamentoFinanceiro.findMany({ where: { empresaId }, include: { pagamentos: true } }),

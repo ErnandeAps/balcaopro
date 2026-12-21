@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Prisma } from "@prisma/client";
-import { adicionarItemOs, mudarStatusOs, salvarOrdem } from "../src/lib/ordens.ts";
+import { adicionarItemOs, atualizarDescontoOs, mudarStatusOs, salvarOrdem } from "../src/lib/ordens.ts";
 
 const decimal = (n) => new Prisma.Decimal(n);
 const empresaId = "00000000-0000-4000-8000-000000000001";
@@ -109,6 +109,65 @@ test("adiciona serviço com total decimal e registra garantia no momento da incl
   const item = tx.calls.find(([name]) => name === "item")[1];
   assert.equal(item.valorTotal.toFixed(2), "18.51");
   assert.equal(item.garantiaDias, 90);
+});
+
+test("salva o desconto diretamente e atualiza o total da ordem", async () => {
+  const calls = [];
+  const ordem = {
+    id: osId, status: "ABERTA", desconto: decimal(0),
+    itens: [{ tipo: "SERVICO", valorTotal: decimal("80.00") }, { tipo: "PECA", valorTotal: decimal("20.00") }],
+  };
+  const tx = {
+    async $queryRaw() {},
+    ordemServico: {
+      async findFirst() { return ordem; },
+      async update(args) { calls.push(args.data); },
+    },
+  };
+
+  assert.equal(await atualizarDescontoOs(tx, empresaId, osId, "15.50"), "salvo");
+  assert.equal(calls[0].desconto.toFixed(2), "15.50");
+  assert.equal(calls[0].valorServicos.toFixed(2), "80.00");
+  assert.equal(calls[0].valorPecas.toFixed(2), "20.00");
+  assert.equal(calls[0].valorTotal.toFixed(2), "84.50");
+
+  assert.equal(await atualizarDescontoOs(tx, empresaId, osId, "100.01"), "desconto_invalido");
+  ordem.status = "ENTREGUE";
+  assert.equal(await atualizarDescontoOs(tx, empresaId, osId, "10"), "finalizada");
+  assert.equal(calls.length, 1);
+});
+
+test("aplica desconto em valor ao total da OS e rejeita desconto maior que os itens", async () => {
+  const updates = [];
+  const ordem = {
+    id: osId, numeroSequencial: 1, clienteId: "cliente", objetoId: null, tecnicoId: null,
+    status: "ABERTA", itens: [{ tipo: "SERVICO", valorTotal: decimal("100.00") }],
+    desconto: decimal(0),
+  };
+  const tx = {
+    async $queryRaw() {},
+    ordemServico: {
+      async findFirst() { return ordem; },
+      async update(args) { updates.push(args.data); },
+    },
+    cliente: { async findFirst() { return { ativo: true }; } },
+  };
+  const dados = {
+    id: osId, clienteId: "cliente", objetoId: null, tecnicoId: null,
+    defeitoRelatado: "Reparo", laudoTecnico: null, dataPrevisao: null, quilometragemEntrada: null,
+    estado: null, combustivel: null, avarias: null, acessorios: null,
+    equipamentoSerie: "", equipamentoCatalogoId: "", equipamentoMarca: "", equipamentoModelo: "",
+    desconto: "15.50", patrimonio: null, nfCliente: null, nfRemessa: null,
+    nfRetorno: null, nfServico: null, numeroFatura: null,
+  };
+
+  assert.deepEqual(await salvarOrdem(tx, empresaId, dados), { id: osId });
+  assert.equal(String(updates[0].desconto), "15.50");
+  assert.equal(updates[0].valorTotal.toFixed(2), "84.50");
+
+  updates.length = 0;
+  assert.deepEqual(await salvarOrdem(tx, empresaId, { ...dados, desconto: "100.01" }), { erro: "desconto_invalido" });
+  assert.equal(updates.length, 0);
 });
 
 test("cancelamento interrompe caso histórico de estoque não corresponda às baixas", async () => {

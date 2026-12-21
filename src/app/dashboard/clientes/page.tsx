@@ -2,7 +2,8 @@ import Link from "next/link";
 import { z } from "zod";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { dashboardContext } from "@/lib/dashboard";
-import { withTenant } from "@/lib/tenant";
+import { withTenantPageRole } from "@/lib/tenant-page";
+import { perfisOperacionais } from "@/lib/perfis-acesso";
 import { excluirCliente } from "./actions";
 import { ClienteForm, type ClienteFormData } from "./cliente-form";
 
@@ -12,7 +13,7 @@ export default async function ClientesPage({ searchParams }: Props) {
   const { usuarioId, empresaId, segmento } = await dashboardContext();
   const { q, editar, erro, salvo, excluido } = await searchParams;
   const editId = z.string().uuid().safeParse(editar);
-  const { clientes, atual } = await withTenant(usuarioId, empresaId, async (tx) => {
+  const { clientes, atual } = await withTenantPageRole(usuarioId, empresaId, perfisOperacionais, async (tx) => {
     const clientes = await tx.cliente.findMany({
       where: { empresaId, ...(q ? { OR: [
         { nomeRazao: { contains: q, mode: "insensitive" } },

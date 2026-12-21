@@ -1,14 +1,16 @@
 import { Perfil } from "@prisma/client";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { dashboardContext } from "@/lib/dashboard";
 import { currency } from "@/lib/formats";
 import { buscarHistoricoEquipamento } from "@/lib/ordem-relatorio";
-import { withTenant } from "@/lib/tenant";
-import { alterarStatusOs, excluirItemOs, incluirItemOs, salvarDadosOs, salvarDocumentosOs } from "../actions";
+import { withTenantPageRole } from "@/lib/tenant-page";
+import { perfisOrdens } from "@/lib/perfis-acesso";
+import { alterarStatusOs, excluirItemOs, incluirItemOs, salvarDadosOs, salvarDescontoOs, salvarDocumentosOs } from "../actions";
 import { AlterarStatusOs, CancelarOs } from "../cancelar-os";
 import { EquipamentoFields } from "./equipamento-fields";
+import { SelecaoCliente } from "./selecao-cliente";
 import { SelecaoPeca } from "./selecao-peca";
 
 type Props = { searchParams: Promise<{ id?: string; erro?: string; salvo?: string }> };
@@ -48,9 +50,9 @@ const camposDocumentos = [
 
 type Documentos = { [K in typeof camposDocumentos[number][0]]: string | null };
 
-function CamposDocumentos({ valores, editavel }: { valores?: Documentos; editavel: boolean }) {
+function CamposDocumentos({ valores, editavel, classe = "" }: { valores?: Documentos; editavel: boolean; classe?: string }) {
   return <>{camposDocumentos.map(([name, label]) =>
-    <label className="form-label" key={name}>{label}<input className="form-input" name={name} defaultValue={valores?.[name] ?? ""} maxLength={100} disabled={!editavel} /></label>
+    <label className={`form-label ${classe}`} key={name}>{label}<input className="form-input" name={name} defaultValue={valores?.[name] ?? ""} maxLength={100} disabled={!editavel} /></label>
   )}</>;
 }
 
@@ -59,30 +61,34 @@ export default async function CadastroOsPage({ searchParams }: Props) {
   const { id, erro, salvo } = await searchParams;
   const parsedId = z.string().uuid().safeParse(id);
   if (id && !parsedId.success) notFound();
-  const dados = await withTenant(usuarioId, empresaId, async (tx) => {
-    const [membership, ordem, clientes, objetos, tecnicos, servicos, pecas, categorias, contas, equipamentos] = await Promise.all([
-      tx.usuarioEmpresa.findFirst({ where: { usuarioId, empresaId, ativo: true }, select: { perfil: true } }),
-      parsedId.success ? tx.ordemServico.findFirst({
+  const dados = await withTenantPageRole(usuarioId, empresaId, perfisOrdens, async (tx) => {
+    const membership = await tx.usuarioEmpresa.findFirstOrThrow({ where: { usuarioId, empresaId, ativo: true }, select: { perfil: true } });
+    const somenteConsulta = membership.perfil === Perfil.TECNICO_MECANICO;
+    if (somenteConsulta && !parsedId.success) redirect("/dashboard/ordens");
+    const ordem = parsedId.success ? await tx.ordemServico.findFirst({
         where: { id: parsedId.data, empresaId },
         include: {
           itens: { where: { empresaId }, orderBy: { id: "asc" } },
           objeto: { select: { tipo: true, identificadorPrincipal: true } },
         },
-      }) : null,
-      tx.cliente.findMany({ where: { empresaId }, select: { id: true, nomeRazao: true, ativo: true }, orderBy: { nomeRazao: "asc" } }),
+      }) : null;
+    if (parsedId.success && !ordem) notFound();
+    const inexistente = "00000000-0000-0000-0000-000000000000";
+    const [clientes, objetos, tecnicos, servicos, pecas, categorias, contas, equipamentos] = await Promise.all([
+      tx.cliente.findMany({ where: { empresaId, ...(somenteConsulta ? { id: ordem?.clienteId ?? inexistente } : {}) }, select: { id: true, nomeRazao: true, documento: true, ativo: true }, orderBy: { nomeRazao: "asc" } }),
       tx.objetoAtendimento.findMany({
-        where: { empresaId }, orderBy: { identificadorPrincipal: "asc" },
+        where: { empresaId, ...(somenteConsulta ? { id: ordem?.objetoId ?? inexistente } : {}) }, orderBy: { identificadorPrincipal: "asc" },
         include: { cliente: { select: { nomeRazao: true } }, ordensServico: {
           where: { empresaId, status: "ENTREGUE", dataGarantiaAte: { gte: new Date() } },
           select: { dataGarantiaAte: true }, orderBy: { dataGarantiaAte: "desc" }, take: 1,
         } },
       }),
-      tx.usuarioEmpresa.findMany({ where: { empresaId, perfil: "TECNICO_MECANICO" }, include: { usuario: { select: { id: true, name: true, email: true, ativo: true } } } }),
-      tx.servicoCatalogo.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, valorPadrao: true, garantiaDias: true } }),
-      tx.pecaProduto.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, codigoSku: true, codigoFabricante: true, precoVenda: true, estoqueAtual: true } }),
-      tx.categoriaFinanceira.findMany({ where: { empresaId, tipo: "RECEITA" }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
-      tx.contaFinanceira.findMany({ where: { empresaId }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
-      tx.equipamentoCatalogo.findMany({ where: { empresaId, ativo: true }, orderBy: [{ descricao: "asc" }, { marca: "asc" }, { modelo: "asc" }], select: { id: true, descricao: true, marca: true, modelo: true } }),
+      tx.usuarioEmpresa.findMany({ where: { empresaId, perfil: "TECNICO_MECANICO", ...(somenteConsulta ? { usuarioId: ordem?.tecnicoId ?? inexistente } : {}) }, include: { usuario: { select: { id: true, name: true, email: true, ativo: true } } } }),
+      somenteConsulta ? [] : tx.servicoCatalogo.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, valorPadrao: true, garantiaDias: true } }),
+      somenteConsulta ? [] : tx.pecaProduto.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true, codigoSku: true, codigoFabricante: true, precoVenda: true, estoqueAtual: true } }),
+      somenteConsulta ? [] : tx.categoriaFinanceira.findMany({ where: { empresaId, tipo: "RECEITA" }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+      somenteConsulta ? [] : tx.contaFinanceira.findMany({ where: { empresaId }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+      somenteConsulta ? [] : tx.equipamentoCatalogo.findMany({ where: { empresaId, ativo: true }, orderBy: [{ descricao: "asc" }, { marca: "asc" }, { modelo: "asc" }], select: { id: true, descricao: true, marca: true, modelo: true } }),
     ]);
     const historico = ordem?.objeto?.tipo === "EQUIPAMENTO"
       ? await buscarHistoricoEquipamento(tx, empresaId, ordem.objeto.identificadorPrincipal)
@@ -121,11 +127,14 @@ export default async function CadastroOsPage({ searchParams }: Props) {
 
     <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
       <h2 className="mb-4 font-semibold">Dados da ordem</h2>
-      <form action={salvarDadosOs} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <form action={salvarDadosOs} className="grid gap-4 md:grid-cols-2 xl:grid-cols-12">
         <input type="hidden" name="id" value={ordem?.id ?? ""} />
-        <label className="form-label">Cliente<select className="form-input" name="clienteId" defaultValue={ordem?.clienteId ?? ""} required disabled={!editavel}>
-          <option value="">Selecione</option>{dados.clientes.filter((c) => c.ativo || c.id === ordem?.clienteId).map((c) => <option value={c.id} key={c.id}>{c.nomeRazao}{c.ativo ? "" : " (inativo)"}</option>)}
-        </select></label>
+        <SelecaoCliente
+          key={`${empresaId}-${ordem?.id ?? "nova"}-${ordem?.clienteId ?? "sem-cliente"}`}
+          clientes={dados.clientes.filter((cliente) => cliente.ativo || cliente.id === ordem?.clienteId)}
+          clienteInicial={ordem?.clienteId ?? ""}
+          editavel={editavel}
+        />
         {segmento !== "AUTO_PECAS_OFICINA" ? <EquipamentoFields
           key={`${empresaId}-${ordem?.id ?? "nova"}-${ordem?.objetoId ?? "sem-objeto"}`}
           modelos={dados.equipamentos}
@@ -136,29 +145,29 @@ export default async function CadastroOsPage({ searchParams }: Props) {
           objetoInicial={objetoAtual ? { id: objetoAtual.id, tipo: objetoAtual.tipo, identificadorPrincipal: objetoAtual.identificadorPrincipal, marca: objetoAtual.marca, modelo: objetoAtual.modelo, descricao: objetoAtual.descricao } : null}
           misto={segmento === "MISTO"}
           editavel={editavel}
-        /> : <label className="form-label">Veículo / equipamento<select className="form-input" name="objetoId" defaultValue={ordem?.objetoId ?? ""} disabled={!editavel}>
+        /> : <label className="form-label min-w-0 xl:col-span-3">Veículo / equipamento<select className="form-input" name="objetoId" defaultValue={ordem?.objetoId ?? ""} disabled={!editavel}>
           <option value="">Não informado</option>{dados.objetos.map((o) => <option value={o.id} key={o.id}>{o.identificadorPrincipal} · {o.marca} {o.modelo} · {o.cliente.nomeRazao}{o.ordensServico[0]?.dataGarantiaAte ? ` · Garantia até ${new Intl.DateTimeFormat("pt-BR").format(o.ordensServico[0].dataGarantiaAte)}` : ""}</option>)}
         </select></label>}
-        <label className="form-label">Técnico responsável<select className="form-input" name="tecnicoId" defaultValue={ordem?.tecnicoId ?? ""} disabled={!editavel}>
+        <label className="form-label min-w-0 xl:col-span-2">Técnico responsável<select className="form-input" style={{ width: "min(100%, calc(20ch + 1.5rem))" }} name="tecnicoId" defaultValue={ordem?.tecnicoId ?? ""} disabled={!editavel}>
           <option value="">Não definido</option>{dados.tecnicos.filter((t) => (t.ativo && t.usuario.ativo) || t.usuario.id === ordem?.tecnicoId).map(({ usuario, ativo }) => <option value={usuario.id} key={usuario.id}>{usuario.name || usuario.email}{ativo && usuario.ativo ? "" : " (inativo)"}</option>)}
         </select></label>
         {editavel && segmento === "AUTO_PECAS_OFICINA" && <><input type="hidden" name="equipamentoSerie" value="" /><input type="hidden" name="equipamentoCatalogoId" value="" /><input type="hidden" name="equipamentoMarca" value="" /><input type="hidden" name="equipamentoModelo" value="" /></>}
-        <label className="form-label">Defeito relatado<textarea className="form-input" name="defeitoRelatado" maxLength={2000} defaultValue={ordem?.defeitoRelatado ?? ""} required disabled={!editavel} /></label>
-        <label className="form-label">Laudo técnico<textarea className="form-input" name="laudoTecnico" maxLength={4000} defaultValue={ordem?.laudoTecnico ?? ""} disabled={!editavel} /></label>
-        <label className="form-label">Previsão<input className="form-input" type="date" name="dataPrevisao" defaultValue={dia(ordem?.dataPrevisao)} disabled={!editavel} /></label>
-        {segmento !== "ASSISTENCIA_TECNICA" ? <label className="form-label">KM de entrada<input className="form-input" type="number" min={0} max={2147483647} name="quilometragemEntrada" defaultValue={ordem?.quilometragemEntrada ?? ""} disabled={!editavel} /></label> : <input type="hidden" name="quilometragemEntrada" value={ordem?.quilometragemEntrada ?? ""} />}
-        <label className="form-label">Estado físico<input className="form-input" name="estado" defaultValue={entrada?.estado ?? ""} maxLength={500} disabled={!editavel} /></label>
+        <label className="form-label min-w-0 xl:col-span-3">Defeito relatado<textarea className="form-input" name="defeitoRelatado" maxLength={2000} defaultValue={ordem?.defeitoRelatado ?? ""} required disabled={!editavel} /></label>
+        <label className="form-label min-w-0 xl:col-span-3">Laudo técnico<textarea className="form-input" name="laudoTecnico" maxLength={4000} defaultValue={ordem?.laudoTecnico ?? ""} disabled={!editavel} /></label>
+        <label className="form-label min-w-0 xl:col-span-2">Previsão<input className="form-input" type="date" name="dataPrevisao" defaultValue={dia(ordem?.dataPrevisao)} disabled={!editavel} /></label>
+        {segmento !== "ASSISTENCIA_TECNICA" ? <label className="form-label min-w-0 xl:col-span-3">KM de entrada<input className="form-input" type="number" min={0} max={2147483647} name="quilometragemEntrada" defaultValue={ordem?.quilometragemEntrada ?? ""} disabled={!editavel} /></label> : <input type="hidden" name="quilometragemEntrada" value={ordem?.quilometragemEntrada ?? ""} />}
+        <label className={`form-label min-w-0 ${segmento === "ASSISTENCIA_TECNICA" ? "xl:col-span-5" : "xl:col-span-3"}`}>Estado físico<input className="form-input" name="estado" defaultValue={entrada?.estado ?? ""} maxLength={500} disabled={!editavel} /></label>
         {segmento !== "ASSISTENCIA_TECNICA" ? <>
-          <label className="form-label">Nível de combustível<input className="form-input" name="combustivel" defaultValue={entrada?.combustivel ?? ""} maxLength={500} disabled={!editavel} /></label>
-          <label className="form-label">Avarias<input className="form-input" name="avarias" defaultValue={entrada?.avarias ?? ""} maxLength={500} disabled={!editavel} /></label>
+          <label className="form-label min-w-0 xl:col-span-3">Nível de combustível<input className="form-input" name="combustivel" defaultValue={entrada?.combustivel ?? ""} maxLength={500} disabled={!editavel} /></label>
+          <label className="form-label min-w-0 xl:col-span-3">Avarias<input className="form-input" name="avarias" defaultValue={entrada?.avarias ?? ""} maxLength={500} disabled={!editavel} /></label>
         </> : <>
           <input type="hidden" name="combustivel" value={entrada?.combustivel ?? ""} />
           <input type="hidden" name="avarias" value={entrada?.avarias ?? ""} />
         </>}
-        <label className="form-label">Acessórios deixados<input className="form-input" name="acessorios" defaultValue={entrada?.acessorios ?? ""} maxLength={500} disabled={!editavel} /></label>
-        {segmento !== "ASSISTENCIA_TECNICA" ? <label className="form-label">Desconto (R$)<input className="form-input" name="desconto" defaultValue={ordem?.desconto.toFixed(2) ?? "0.00"} required disabled={!editavel} /></label> : <input type="hidden" name="desconto" value={ordem?.desconto.toFixed(2) ?? "0.00"} />}
-        {!ordem && <CamposDocumentos editavel={editavel} />}
-        {editavel && <div className="md:col-span-2 xl:col-span-3"><button className="primary-button" type="submit">{ordem ? "Salvar dados" : "Criar ordem"}</button></div>}
+        <label className={`form-label min-w-0 ${segmento === "ASSISTENCIA_TECNICA" ? "xl:col-span-5" : "xl:col-span-3"}`}>Acessórios deixados<input className="form-input" name="acessorios" defaultValue={entrada?.acessorios ?? ""} maxLength={500} disabled={!editavel} /></label>
+        <input type="hidden" name="desconto" value={ordem?.desconto.toFixed(2) ?? "0.00"} />
+        {!ordem && <CamposDocumentos editavel={editavel} classe="min-w-0 xl:col-span-3" />}
+        {editavel && <div className="md:col-span-2 xl:col-span-12"><button className="primary-button" type="submit">{ordem ? "Salvar dados" : "Criar ordem"}</button></div>}
       </form>
     </section>
 
@@ -173,7 +182,12 @@ export default async function CadastroOsPage({ searchParams }: Props) {
       </section>
       <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="font-semibold">Itens da ordem</h2>
-        <p className="mt-1 text-sm text-slate-500">Serviços: {currency.format(Number(ordem.valorServicos))} · Peças: {currency.format(Number(ordem.valorPecas))}{(segmento !== "ASSISTENCIA_TECNICA" || ordem.desconto.gt(0)) && <> · Desconto: {currency.format(Number(ordem.desconto))}</>} · Total: <strong>{currency.format(Number(ordem.valorTotal))}</strong></p>
+        <p className="mt-1 text-sm text-slate-500">Serviços: {currency.format(Number(ordem.valorServicos))} · Peças: {currency.format(Number(ordem.valorPecas))} · Total sem desconto: {currency.format(Number(ordem.valorTotal.plus(ordem.desconto)))} · Desconto: {currency.format(Number(ordem.desconto))} · Total: <strong>{currency.format(Number(ordem.valorTotal))}</strong></p>
+        {editavel && <form action={salvarDescontoOs} className="mt-4 grid items-end gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <input type="hidden" name="osId" value={ordem.id} />
+          <label className="form-label">Aplicar desconto no total (R$)<input className="form-input bg-white" name="desconto" inputMode="decimal" placeholder="Ex.: 15,00" defaultValue={ordem.desconto.toFixed(2)} required /></label>
+          <button className="primary-button" type="submit">Aplicar desconto</button>
+        </form>}
         <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-slate-50"><tr>{["Tipo", "Descrição", "Qtd.", "Valor unitário", "Total", "Ação"].map((item) => <th className="p-3" key={item}>{item}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">{ordem.itens.map((item) => <tr key={item.id}>
             <td className="p-3">{item.tipo === "PECA" ? "Peça" : "Serviço"}</td><td className="p-3">{item.descricao}</td><td className="p-3">{item.quantidade.toString()}</td><td className="p-3">{currency.format(Number(item.valorUnitario))}</td><td className="p-3">{currency.format(Number(item.valorTotal))}</td>

@@ -63,6 +63,17 @@
   object-position: left top;
 }
 
+.termica .cabecalhoComLogo {
+  display: block;
+}
+
+.termica .logo {
+  width: 26mm;
+  max-width: 100%;
+  height: 16mm;
+  margin-bottom: 2mm;
+}
+
 .cabecalho h1 {
   font-size: 1.35em;
   font-weight: bold;

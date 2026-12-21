@@ -1,17 +1,17 @@
 "use server";
 
-import { Perfil, Prisma } from "@prisma/client";
-import { hash } from "bcryptjs";
+import { Perfil } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { despacharConviteEmpresa } from "@/lib/convites-empresa";
 import { dashboardContext } from "@/lib/dashboard";
+import { ConviteEmailError } from "@/lib/email-convite";
 import { withTenantRole } from "@/lib/tenant";
 
 const schema = z.object({
   nome: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
-  senha: z.string().min(12).refine((value) => Buffer.byteLength(value, "utf8") <= 72),
 });
 
 export async function criarTecnico(form: FormData) {
@@ -19,20 +19,17 @@ export async function criarTecnico(form: FormData) {
   if (!parsed.success) redirect("/dashboard/tecnicos?erro=dados_invalidos");
   const { usuarioId, empresaId, segmento } = await dashboardContext();
   if (segmento === "AUTO_PECAS_OFICINA") redirect("/dashboard");
-  const senhaHash = await hash(parsed.data.senha, 12);
   let result: string;
   try {
-    result = await withTenantRole(usuarioId, empresaId, [Perfil.ADMIN_EMPRESA], async (tx) => {
-      await tx.$queryRaw`SELECT id FROM empresas WHERE id = ${empresaId}::uuid FOR UPDATE`;
-      const empresa = await tx.empresa.findFirstOrThrow({ where: { id: empresaId }, select: { plano: { select: { limiteUsuarios: true } } } });
-      const total = await tx.usuarioEmpresa.count({ where: { empresaId, ativo: true } });
-      if (total >= empresa.plano.limiteUsuarios) return "limite";
-      const usuario = await tx.user.create({ data: { name: parsed.data.nome, email: parsed.data.email, passwordHash: senhaHash }, select: { id: true } });
-      await tx.usuarioEmpresa.create({ data: { empresaId, usuarioId: usuario.id, perfil: Perfil.TECNICO_MECANICO } });
-      return "salvo";
-    });
+    result = (await despacharConviteEmpresa({
+      empresaId,
+      gestorId: usuarioId,
+      nome: parsed.data.nome,
+      email: parsed.data.email,
+      perfil: Perfil.TECNICO_MECANICO,
+    })).status;
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") redirect("/dashboard/tecnicos?erro=email_existente");
+    if (error instanceof ConviteEmailError) redirect("/dashboard/tecnicos?erro=email_nao_enviado");
     throw error;
   }
   if (result !== "salvo") redirect(`/dashboard/tecnicos?erro=${result}`);

@@ -1,10 +1,13 @@
 import { StatusOS } from "@prisma/client";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { dashboardContext } from "@/lib/dashboard";
 import { buscarHistoricoEquipamento, buscarRelatorioOs } from "@/lib/ordem-relatorio";
-import { withTenant } from "@/lib/tenant";
+import { withTenantPageRole } from "@/lib/tenant-page";
+import { perfisOrdens } from "@/lib/perfis-acesso";
+import { CabecalhoEmpresa } from "../cabecalho-empresa";
 import { Imprimir } from "../imprimir";
 import styles from "../relatorio.module.css";
 
@@ -36,17 +39,21 @@ export default async function HistoricoEquipamentoPage({ params, searchParams }:
   if (!z.string().uuid().safeParse(id).success || !["a4", "80mm"].includes(formato)) notFound();
 
   const { usuarioId, empresaId } = await dashboardContext();
-  const dados = await withTenant(usuarioId, empresaId, async (tx) => {
+  const dados = await withTenantPageRole(usuarioId, empresaId, perfisOrdens, async (tx) => {
     const relatorio = await buscarRelatorioOs(tx, empresaId, id);
     if (!relatorio || relatorio.objeto?.tipo !== "EQUIPAMENTO") return null;
-    const historico = await buscarHistoricoEquipamento(tx, empresaId, relatorio.objeto.identificadorPrincipal);
-    return { ...relatorio, historico };
+    const [historico, empresa] = await Promise.all([
+      buscarHistoricoEquipamento(tx, empresaId, relatorio.objeto.identificadorPrincipal),
+      tx.empresa.findFirstOrThrow({ where: { id: empresaId }, select: { logo: true } }),
+    ]);
+    return { ...relatorio, historico, logo: empresa.logo };
   });
   if (!dados || dados.objeto?.tipo !== "EQUIPAMENTO") notFound();
 
-  const { ordem, empresa, objeto, historico } = dados;
+  const { ordem, empresa, objeto, historico, logo } = dados;
   const termica = formato === "80mm";
   const href = `/ordens-impressao/${id}/historico`;
+  const cabecalhoEmpresa = <div><CabecalhoEmpresa empresa={empresa} /></div>;
 
   return <main className={styles.pagina}>
     <style>{termica ? "@page { size: auto; margin: 0; }" : "@page { size: A4; margin: 12mm; }"}</style>
@@ -60,10 +67,10 @@ export default async function HistoricoEquipamentoPage({ params, searchParams }:
 
     <article className={`${styles.documento} ${termica ? styles.termica : styles.a4}`}>
       <header className={styles.cabecalho}>
-        <h1>{empresa.nomeFantasia}</h1>
-        {empresa.razaoSocial !== empresa.nomeFantasia && <p>{empresa.razaoSocial}</p>}
-        {empresa.cnpj && <p><strong>CNPJ:</strong> {empresa.cnpj}</p>}
-        <p>{[empresa.telefone, empresa.email].filter(Boolean).join(" · ")}</p>
+        {logo ? <div className={styles.cabecalhoComLogo}>
+          <Image className={styles.logo} src={`data:image/png;base64,${Buffer.from(logo).toString("base64")}`} alt={`Logo de ${empresa.razaoSocial}`} width={200} height={100} unoptimized />
+          {cabecalhoEmpresa}
+        </div> : cabecalhoEmpresa}
         <h2>Histórico do equipamento</h2>
         <p><strong>Série / IMEI:</strong> {objeto.identificadorPrincipal}</p>
         {objeto.descricao && <p>{objeto.descricao}</p>}

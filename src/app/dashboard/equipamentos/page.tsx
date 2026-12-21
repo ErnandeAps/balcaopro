@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { dashboardContext } from "@/lib/dashboard";
-import { withTenant } from "@/lib/tenant";
+import { withTenantPageRole } from "@/lib/tenant-page";
+import { perfisOperacionais } from "@/lib/perfis-acesso";
 import { excluirEquipamento, salvarEquipamento } from "./actions";
 
 type Props = { searchParams: Promise<{ editar?: string; erro?: string; salvo?: string; excluido?: string }> };
@@ -14,11 +15,11 @@ export default async function EquipamentosPage({ searchParams }: Props) {
   if (segmento === "AUTO_PECAS_OFICINA") redirect("/dashboard");
   const params = await searchParams;
   const id = z.string().uuid().safeParse(params.editar);
-  const { equipamentos, perfil } = await withTenant(usuarioId, empresaId, async (tx) => ({
+  const { equipamentos, perfil } = await withTenantPageRole(usuarioId, empresaId, perfisOperacionais, async (tx) => ({
     equipamentos: await tx.equipamentoCatalogo.findMany({ where: { empresaId }, orderBy: [{ descricao: "asc" }, { marca: "asc" }, { modelo: "asc" }] }),
     perfil: await tx.usuarioEmpresa.findFirst({ where: { empresaId, usuarioId, ativo: true }, select: { perfil: true } }),
   }));
-  const podeEditar = perfil?.perfil === Perfil.ADMIN_EMPRESA || perfil?.perfil === Perfil.GERENTE;
+  const podeEditar = perfil?.perfil === Perfil.ADMIN_EMPRESA || perfil?.perfil === Perfil.GERENTE || perfil?.perfil === Perfil.ATENDENTE_BALCAO;
   const atual = id.success ? equipamentos.find((item) => item.id === id.data) : undefined;
   return <div>
     <p className="text-sm font-medium text-emerald-700">Assistência técnica</p><h1 className="mt-1 text-2xl font-semibold">Catálogo de equipamentos</h1>

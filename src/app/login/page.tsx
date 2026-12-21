@@ -68,6 +68,11 @@ function LoginForm() {
           Senha alterada. Entre novamente com a nova senha.
         </p>
       )}
+      {searchParams.get("convite") === "aceito" && (
+        <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+          Conta confirmada. Entre com a senha que você criou.
+        </p>
+      )}
       <label className="block space-y-2 text-sm font-medium text-slate-700">
         E-mail
         <input

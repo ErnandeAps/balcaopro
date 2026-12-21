@@ -22,7 +22,7 @@ export async function salvarEquipamento(form: FormData) {
   if (segmento === "AUTO_PECAS_OFICINA") redirect("/dashboard");
   const { id, ...data } = parsed.data;
   try {
-    await withTenantRole(usuarioId, empresaId, [Perfil.ADMIN_EMPRESA, Perfil.GERENTE], async (tx) => {
+    await withTenantRole(usuarioId, empresaId, [Perfil.ADMIN_EMPRESA, Perfil.GERENTE, Perfil.ATENDENTE_BALCAO], async (tx) => {
       if (id) {
         const result = await tx.equipamentoCatalogo.updateMany({ where: { id, empresaId }, data });
         if (result.count !== 1) throw new Error("Equipamento não encontrado.");
@@ -43,7 +43,7 @@ export async function excluirEquipamento(form: FormData) {
   const id = z.string().uuid().parse(form.get("id"));
   const { usuarioId, empresaId, segmento } = await dashboardContext();
   if (segmento === "AUTO_PECAS_OFICINA") redirect("/dashboard");
-  await withTenantRole(usuarioId, empresaId, [Perfil.ADMIN_EMPRESA, Perfil.GERENTE], async (tx) => {
+  await withTenantRole(usuarioId, empresaId, [Perfil.ADMIN_EMPRESA, Perfil.GERENTE, Perfil.ATENDENTE_BALCAO], async (tx) => {
     const result = await tx.equipamentoCatalogo.deleteMany({ where: { id, empresaId } });
     if (result.count !== 1) throw new Error("Equipamento não encontrado.");
   });

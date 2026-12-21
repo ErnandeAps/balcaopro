@@ -107,6 +107,20 @@ export async function salvarOrdem(tx: Tx, empresaId: string, dados: OrdemDados) 
   return { id: ordem.id } as const;
 }
 
+export async function atualizarDescontoOs(tx: Tx, empresaId: string, osId: string, desconto: string) {
+  const ordem = await bloquearOrdem(tx, empresaId, osId);
+  if (!ordem) return "nao_encontrada";
+  if (finalizados.includes(ordem.status)) return "finalizada";
+  const descontoDecimal = new Prisma.Decimal(desconto);
+  const valores = totais(ordem.itens, descontoDecimal);
+  if (!valores) return "desconto_invalido";
+  await tx.ordemServico.update({
+    where: { id: ordem.id },
+    data: { desconto: descontoDecimal, ...valores },
+  });
+  return "salvo";
+}
+
 export async function adicionarItemOs(tx: Tx, empresaId: string, dados: ItemDados) {
   const ordem = await bloquearOrdem(tx, empresaId, dados.osId);
   if (!ordem) return "nao_encontrada";

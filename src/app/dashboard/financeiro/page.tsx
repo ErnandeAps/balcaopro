@@ -1,5 +1,8 @@
 import { ArrowRight, BookOpen, CircleDollarSign, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
+import { dashboardContext } from "@/lib/dashboard";
+import { perfisFinanceiro } from "@/lib/perfis-acesso";
+import { withTenantPageRole } from "@/lib/tenant-page";
 
 const links = [
   { href: "/dashboard/financeiro/fluxodecaixa", title: "Fluxo de caixa", description: "Saldos, baixas e previsão de entradas e saídas.", icon: CircleDollarSign },
@@ -8,7 +11,9 @@ const links = [
   { href: "/dashboard/financeiro/contasareceber", title: "Contas a receber", description: "Cadastre receitas e registre recebimentos parciais.", icon: TrendingUp },
 ];
 
-export default function FinanceiroPage() {
+export default async function FinanceiroPage() {
+  const { usuarioId, empresaId } = await dashboardContext();
+  await withTenantPageRole(usuarioId, empresaId, perfisFinanceiro, async () => undefined);
   return <div>
     <p className="text-sm font-medium text-emerald-700">Gestão financeira</p>
     <h1 className="mt-1 text-2xl font-semibold">Financeiro</h1>

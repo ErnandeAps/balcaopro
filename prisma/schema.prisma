@@ -116,6 +116,7 @@ model User {
   accounts          Account[]
   sessions          Session[]
   empresas          UsuarioEmpresa[]
+  convitesCriados   ConviteEmpresa[]
   orcamentosCriados Orcamento[]      @relation("OrcamentoCriador")
   ordensTecnicas    OrdemServico[]   @relation("TecnicoOS")
   itensExecutados   OsItem[]         @relation("TecnicoExecutor")
@@ -210,6 +211,7 @@ model Empresa {
   criadoEm              DateTime               @default(now()) @map("criado_em")
   plano                 PlanoAssinatura        @relation(fields: [planoId], references: [id])
   usuarios              UsuarioEmpresa[]
+  convites              ConviteEmpresa[]
   mensalidades          MensalidadeRevenda[]
   clientes              Cliente[]
   objetos               ObjetoAtendimento[]
@@ -263,6 +265,25 @@ model UsuarioEmpresa {
   @@unique([usuarioId, empresaId])
   @@index([empresaId])
   @@map("usuarios_empresas")
+}
+
+model ConviteEmpresa {
+  id             String    @id @default(uuid()) @db.Uuid
+  tokenHash      String    @unique @map("token_hash")
+  email          String
+  nome           String
+  empresaId      String    @map("empresa_id") @db.Uuid
+  convidadoPorId String    @map("convidado_por_id") @db.Uuid
+  perfil         Perfil
+  expiraEm       DateTime  @map("expira_em")
+  aceitoEm       DateTime? @map("aceito_em")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  empresa        Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  convidadoPor   User      @relation(fields: [convidadoPorId], references: [id], onDelete: Restrict)
+
+  @@unique([empresaId, email])
+  @@index([empresaId, expiraEm, aceitoEm])
+  @@map("convites_empresas")
 }
 
 model Cliente {

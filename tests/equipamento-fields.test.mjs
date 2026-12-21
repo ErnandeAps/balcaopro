@@ -86,6 +86,51 @@ test("permite editar a série salva mantendo o vínculo da OS ao equipamento ori
   assert.equal(find(tree, (element) => element.props?.name === "equipamentoSerie").props.value, "");
 });
 
+test("filtra modelos por qualquer parte da descrição, modelo ou marca sem perder a seleção", () => {
+  const state = [];
+  let cursor = 0;
+  const react = { useState(initial) {
+    const index = cursor++;
+    if (!(index in state)) state[index] = initial;
+    return [state[index], (value) => { state[index] = value; }];
+  } };
+  const mod = { exports: {} };
+  vm.runInNewContext(code, {
+    module: mod, exports: mod.exports,
+    require: (name) => name === "react" ? react : require(name),
+  });
+  const props = {
+    modelos: [
+      { id: "1", descricao: "Impressora térmica", modelo: "OS-2140", marca: "Argox" },
+      { id: "2", descricao: "Notebook", modelo: "ABC", marca: "Outra" },
+    ],
+    veiculos: [], objetoInicial: null, misto: false, editavel: true,
+  };
+  const render = () => { cursor = 0; return mod.exports.EquipamentoFields(props); };
+  const input = (tree) => find(tree, (element) => element.type === "input" && element.props.type === "search");
+  const select = (tree) => find(tree, (element) => element.type === "select" && element.props.name === "equipamentoCatalogoId");
+  const option = (tree, id) => find(tree, (element) => element.type === "option" && element.props.value === id);
+  for (const termo of ["pressora term", "214", "RGO"]) {
+    let tree = render();
+    input(tree).props.onChange({ target: { value: termo } });
+    tree = render();
+    assert.ok(option(tree, "1"), termo);
+    assert.equal(option(tree, "2"), undefined, termo);
+  }
+  let tree = render();
+  select(tree).props.onChange({ target: { value: "1" } });
+  tree = render();
+  input(tree).props.onChange({ target: { value: "notebook" } });
+  tree = render();
+  assert.equal(select(tree).props.value, "1");
+  assert.ok(option(tree, "1"));
+  assert.ok(option(tree, "2"));
+  select(tree).props.onChange({ target: { value: "2" } });
+  tree = render();
+  assert.equal(select(tree).props.value, "2");
+  assert.equal(find(tree, (element) => element.type === "input" && element.props.readOnly)?.props.value, "Outra");
+});
+
 test("valida os campos enviados ao atualizar a série de equipamento existente", () => {
   const formats = loadTypeScript("../src/lib/formats.ts");
   const { ordemSchema } = loadTypeScript("../src/lib/ordem-validacao.ts", { "@/lib/formats": formats });

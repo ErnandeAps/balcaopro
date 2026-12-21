@@ -6,6 +6,8 @@ import {
   ClipboardList,
   CreditCard,
   Building2,
+  ChevronDown,
+  FolderOpen,
   LayoutDashboard,
   Laptop,
   UserCog,
@@ -20,14 +22,13 @@ import { auth, signOut } from "@/auth";
 import { switchEmpresa } from "@/app/dashboard/actions";
 import { acessoEmpresaBloqueado } from "@/lib/acesso-empresa";
 import { prisma } from "@/lib/prisma";
+import { perfisFinanceiro, perfisOperacionais, perfisOrdens, perfisResumo } from "@/lib/perfis-acesso";
 import { getUserEmpresas, TenantAccessError } from "@/lib/tenant";
 
 const navigation = [
   { href: "/dashboard", label: "Visão geral", icon: LayoutDashboard },
   { href: "/dashboard/ordens", label: "Ordens de serviço", icon: ClipboardList },
   { href: "/dashboard/clientes", label: "Clientes", icon: Users },
-  { href: "/dashboard/pecas", label: "Peças e produtos", icon: Boxes },
-  { href: "/dashboard/servicos", label: "Serviços", icon: Wrench },
   { href: "/dashboard/financeiro", label: "Financeiro", icon: CreditCard },
 ];
 
@@ -86,16 +87,32 @@ export default async function DashboardLayout({
     redirect("/assinatura-bloqueada");
   }
   const cartao = await prisma.cartaoGlobal.findUniqueOrThrow({ where: { id: 1 } });
+  const perfil = memberships.find((item) => item.empresa.id === empresa.id)?.perfil;
+  if (!perfil) redirect("/login");
+  const administrador = perfil === "ADMIN_EMPRESA";
+  const cadastros = [
+    ...(empresa.segmento !== "AUTO_PECAS_OFICINA" ? [{ href: "/dashboard/equipamentos", label: "Equipamentos", icon: Laptop }] : []),
+    { href: "/dashboard/servicos", label: "Serviços", icon: Wrench },
+    { href: "/dashboard/pecas", label: "Peças e produtos", icon: Boxes },
+    { href: "/dashboard/estabelecimento", label: "Estabelecimento", icon: Building2 },
+    ...(administrador ? [{ href: "/dashboard/usuarios", label: "Usuários", icon: UserCog }] : []),
+  ];
   const links = empresa.segmento === "ASSISTENCIA_TECNICA"
     ? [...navigation]
     : [...navigation.slice(0, 3), { href: "/dashboard/veiculos", label: "Veículos", icon: CarFront }, ...navigation.slice(3)];
-  links.push({ href: "/dashboard/estabelecimento", label: "Estabelecimento", icon: Building2 });
-  if (empresa.segmento !== "AUTO_PECAS_OFICINA") {
-    links.splice(3, 0, { href: "/dashboard/equipamentos", label: "Equipamentos", icon: Laptop });
-    if (memberships.find((item) => item.empresa.id === empresa.id)?.perfil === "ADMIN_EMPRESA") {
-      links.splice(4, 0, { href: "/dashboard/tecnicos", label: "Técnicos", icon: UserCog });
-    }
+  if (empresa.segmento !== "AUTO_PECAS_OFICINA" && administrador) {
+    links.splice(3, 0, { href: "/dashboard/tecnicos", label: "Técnicos", icon: UserCog });
   }
+  const linksVisiveis = links.filter(({ href }) =>
+    href === "/dashboard" ? perfisResumo.includes(perfil)
+      : href === "/dashboard/financeiro" ? perfisFinanceiro.includes(perfil)
+        : href === "/dashboard/ordens" ? perfisOrdens.includes(perfil)
+          : href === "/dashboard/tecnicos" ? administrador : perfisOperacionais.includes(perfil),
+  );
+  const cadastrosVisiveis = cadastros.filter(({ href }) =>
+    href === "/dashboard/estabelecimento" ? true
+      : href === "/dashboard/usuarios" ? administrador : perfisOperacionais.includes(perfil),
+  );
 
   return (
     <div className="min-h-screen bg-[#f5f7fa] text-slate-900">
@@ -123,8 +140,8 @@ export default async function DashboardLayout({
                 : "Assistência técnica"}
           </p>
         </div>
-        <nav aria-label="Navegação principal" className="mt-8 space-y-1 px-3">
-          {links.map(({ href, label, icon: Icon }) => (
+        <nav aria-label="Navegação principal" className="mt-8 min-h-0 space-y-1 overflow-y-auto px-3">
+          {linksVisiveis.map(({ href, label, icon: Icon }) => (
             <Link
               className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-400 transition hover:bg-white/[0.06] hover:text-white"
               href={href}
@@ -134,6 +151,19 @@ export default async function DashboardLayout({
               {label}
             </Link>
           ))}
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-400 transition hover:bg-white/[0.06] hover:text-white [&::-webkit-details-marker]:hidden">
+              <FolderOpen size={18} strokeWidth={1.8} /> Cadastro
+              <ChevronDown className="ml-auto transition-transform group-open:rotate-180" size={16} />
+            </summary>
+            <div className="ml-4 border-l border-white/10 pl-2">
+              {cadastrosVisiveis.map(({ href, label, icon: Icon }) => (
+                <Link className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-400 transition hover:bg-white/[0.06] hover:text-white" href={href} key={href}>
+                  <Icon size={18} strokeWidth={1.8} /> {label}
+                </Link>
+              ))}
+            </div>
+          </details>
         </nav>
         <div className="mt-auto p-4">
           <div className="rounded-xl border border-emerald-400/15 bg-emerald-400/[0.07] p-4">
@@ -201,12 +231,24 @@ export default async function DashboardLayout({
           </div>
         </header>
 
-        <nav aria-label="Navegação principal" className="flex gap-2 overflow-x-auto border-b border-slate-200 bg-white px-5 py-3 lg:hidden">
-          {links.map(({ href, label }) => (
+        <nav aria-label="Navegação principal" className="flex flex-wrap items-start gap-2 border-b border-slate-200 bg-white px-5 py-3 lg:hidden">
+          {linksVisiveis.map(({ href, label }) => (
             <Link key={href} href={href} className="whitespace-nowrap rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
               {label}
             </Link>
           ))}
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center gap-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 [&::-webkit-details-marker]:hidden">
+              Cadastro <ChevronDown className="transition-transform group-open:rotate-180" size={16} />
+            </summary>
+            <div className="flex flex-col border-l border-slate-200 pl-2">
+              {cadastrosVisiveis.map(({ href, label }) => (
+                <Link key={href} href={href} className="whitespace-nowrap rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </details>
         </nav>
 
         <main className="mx-auto max-w-[1440px] px-5 py-7 md:px-8 md:py-9">

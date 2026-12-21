@@ -4,7 +4,9 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { StatusOS } from "@prisma/client";
 import { auth } from "@/auth";
-import { getEmpresaSelecionada, SubscriptionBlockedError, withTenant } from "@/lib/tenant";
+import { getEmpresaSelecionada, SubscriptionBlockedError } from "@/lib/tenant";
+import { withTenantPageRole } from "@/lib/tenant-page";
+import { perfisOrdens } from "@/lib/perfis-acesso";
 
 type OrdensPageProps = {
   searchParams: Promise<{ q?: string; status?: string }>;
@@ -48,8 +50,9 @@ export default async function OrdensPage({ searchParams }: OrdensPageProps) {
   const selectedStatus = Object.values(StatusOS).find((value) => value === status);
   const numero = q?.trim().replace(/^#/, "");
   const numeroBusca = numero && /^[1-9]\d*$/.test(numero) && Number(numero) <= 2147483647 ? Number(numero) : null;
-  const ordens = await withTenant(session.user.id, empresa.id, (tx) =>
-    tx.ordemServico.findMany({
+  const { ordens, perfil } = await withTenantPageRole(session.user.id, empresa.id, perfisOrdens, async (tx) => ({
+    perfil: (await tx.usuarioEmpresa.findFirstOrThrow({ where: { usuarioId: session.user.id, empresaId: empresa.id, ativo: true }, select: { perfil: true } })).perfil,
+    ordens: await tx.ordemServico.findMany({
       where: {
         empresaId: empresa.id,
         ...(selectedStatus ? { status: selectedStatus } : {}),
@@ -71,7 +74,7 @@ export default async function OrdensPage({ searchParams }: OrdensPageProps) {
         objeto: { select: { tipo: true, identificadorPrincipal: true } },
       },
     }),
-  ).catch((error: unknown) => {
+  })).catch((error: unknown) => {
     if (error instanceof SubscriptionBlockedError) redirect("/assinatura-bloqueada");
     throw error;
   });
@@ -86,7 +89,7 @@ export default async function OrdensPage({ searchParams }: OrdensPageProps) {
         <p className="mt-2 text-sm text-slate-500">
           Acompanhe os serviços registrados para {empresa.nomeFantasia}.
         </p>
-        <Link className="primary-button mt-4 inline-flex" href="/dashboard/ordens/cadastro">Nova ordem</Link>
+        {perfil !== "TECNICO_MECANICO" && <Link className="primary-button mt-4 inline-flex" href="/dashboard/ordens/cadastro">Nova ordem</Link>}
       </div>
       <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/30">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">

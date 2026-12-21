@@ -4,7 +4,7 @@ import { z } from "zod";
 import { dashboardContext } from "@/lib/dashboard";
 import { currency } from "@/lib/formats";
 import { saldoPendente } from "@/lib/financeiro";
-import { withTenantRole } from "@/lib/tenant";
+import { withTenantPageRole } from "@/lib/tenant-page";
 import { baixarLancamento, cancelarLancamento, criarLancamento, editarLancamento } from "./actions";
 
 type Props = { tipo: TipoLancamento; params: { erro?: string; salvo?: string; editar?: string } };
@@ -13,7 +13,7 @@ const dateFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" });
 
 export async function Contas({ tipo, params }: Props) {
   const { usuarioId, empresaId } = await dashboardContext();
-  const { lancamentos, categorias, contas, clientes } = await withTenantRole(usuarioId, empresaId, roles, async (tx) => ({
+  const { lancamentos, categorias, contas, clientes } = await withTenantPageRole(usuarioId, empresaId, roles, async (tx) => ({
     lancamentos: await tx.lancamentoFinanceiro.findMany({
       where: { empresaId, tipo }, orderBy: { dataVencimento: "asc" }, take: 100,
       include: { pagamentos: { orderBy: { dataPagamento: "desc" } }, categoria: true, conta: true },

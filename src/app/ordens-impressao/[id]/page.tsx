@@ -6,7 +6,8 @@ import { z } from "zod";
 import { dashboardContext } from "@/lib/dashboard";
 import { currency } from "@/lib/formats";
 import { buscarRelatorioOs } from "@/lib/ordem-relatorio";
-import { withTenant } from "@/lib/tenant";
+import { withTenantPageRole } from "@/lib/tenant-page";
+import { perfisOrdens } from "@/lib/perfis-acesso";
 import { CabecalhoEmpresa } from "./cabecalho-empresa";
 import { Imprimir } from "./imprimir";
 import styles from "./relatorio.module.css";
@@ -41,7 +42,7 @@ export default async function RelatorioOsPage({ params, searchParams }: Props) {
 
   const { usuarioId, empresaId } = await dashboardContext();
   const termica = formato === "80mm";
-  const { dados, logo } = await withTenant(usuarioId, empresaId, async (tx) => {
+  const { dados, logo } = await withTenantPageRole(usuarioId, empresaId, perfisOrdens, async (tx) => {
     const dados = await buscarRelatorioOs(tx, empresaId, id);
     if (!dados || termica) return { dados, logo: null };
     const empresa = await tx.empresa.findFirstOrThrow({ where: { id: empresaId }, select: { logo: true } });
