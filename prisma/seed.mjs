@@ -53,18 +53,28 @@ async function main() {
     }
 
     const existingUser = await prisma.user.findUnique({ where: { email } });
+    const passwordHash = await hash(password, 12);
     if (!existingUser) {
       await prisma.user.create({
         data: {
           name: "Administrador",
           email,
-          passwordHash: await hash(password, 12),
+          passwordHash,
           isSuperAdmin: true,
           ativo: true,
         },
       });
     } else if (!existingUser.isSuperAdmin) {
       throw new Error("O e-mail do administrador inicial já pertence a um usuário comum.");
+    } else {
+      await prisma.user.update({
+        where: { id: existingUser.id },
+        data: {
+          passwordHash,
+          ativo: true,
+          senhaVersao: { increment: 1 },
+        },
+      });
     }
   }
 }

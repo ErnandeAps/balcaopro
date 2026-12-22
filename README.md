@@ -24,7 +24,7 @@ Base de um ERP SaaS multiempresa para assistência técnica, autopeças e oficin
    npm run db:migrate
    ```
 
-5. (Opcional) Antes de semear, defina `BOOTSTRAP_ADMIN_EMAIL` e `BOOTSTRAP_ADMIN_PASSWORD` (mínimo 12 caracteres) para criar o primeiro superadministrador. O seed cria planos iniciais:
+5. (Opcional) Antes de semear, defina `BOOTSTRAP_ADMIN_EMAIL` e `BOOTSTRAP_ADMIN_PASSWORD` (mínimo 12 caracteres) para criar o primeiro superadministrador. Se essa conta já existir como superadministrador, o seed atualiza sua senha, reativa-a e encerra suas sessões anteriores. O seed também cria os planos iniciais:
 
    ```powershell
    npm run db:seed
@@ -85,6 +85,8 @@ Após atualizar o código, faça backup do banco, aplique as migrações com `np
 ## Railway
 
 Configure `DATABASE_URL`, `AUTH_URL` (ou `APP_URL`), `AUTH_SECRET`, `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` e as variáveis SMTP no serviço. `AUTH_URL`/`APP_URL` deve ser uma URL HTTPS sem caminho. Use um papel PostgreSQL sem `BYPASSRLS` para a aplicação e um papel administrativo separado para executar `npm run db:deploy` como etapa de release.
+
+Após restaurar dados, confirme que o serviço da aplicação usa o `DATABASE_URL` do banco restaurado. Para reparar o acesso ao painel master nesse banco, defina temporariamente `BOOTSTRAP_ADMIN_EMAIL` e `BOOTSTRAP_ADMIN_PASSWORD` no serviço e execute `npm run db:seed` uma vez. O comando também atualiza a senha de um superadministrador existente, portanto remova essas duas variáveis após o acesso ser confirmado.
 
 ## Comandos
 
