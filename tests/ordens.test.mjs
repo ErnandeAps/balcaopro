@@ -44,6 +44,12 @@ function transacao(status, itens = [], valor = "0") {
 }
 const status = (destino) => ({ osId, destino, categoriaId: null, contaId: null, dataVencimento: null });
 
+test("aceita aguardando faturamento como status operacional", async () => {
+  const tx = transacao("EM_EXECUCAO");
+  assert.equal(await mudarStatusOs(tx, empresaId, status("AGUARDANDO_FATURAMENTO")), "salvo");
+  assert.deepEqual(tx.calls, [["lock"], ["ordem", { status: "AGUARDANDO_FATURAMENTO" }]]);
+});
+
 test("conclusão baixa peças mesmo sem checar saldo e não permite repetição", async () => {
   const tx = transacao("EM_EXECUCAO", [{ id: "item", tipo: "PECA", pecaId, quantidade: decimal(3), estoqueBaixado: false }]);
   assert.equal(await mudarStatusOs(tx, empresaId, status("CONCLUIDA")), "salvo");

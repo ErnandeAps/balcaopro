@@ -35,7 +35,7 @@ export const itemOsSchema = z.object({
 
 export const statusOsSchema = z.object({
   osId: z.string().uuid(),
-  destino: z.enum(["ABERTA", "EM_ANALISE", "AGUARDANDO_PECA", "AGUARDANDO_APROVACAO", "EM_EXECUCAO", "CONCLUIDA", "AGUARDANDO_RETIRADA", "ENTREGUE", "CANCELADA"]),
+  destino: z.enum(["ABERTA", "EM_ANALISE", "AGUARDANDO_PECA", "AGUARDANDO_APROVACAO", "EM_EXECUCAO", "AGUARDANDO_FATURAMENTO", "CONCLUIDA", "AGUARDANDO_RETIRADA", "ENTREGUE", "CANCELADA"]),
   categoriaId: uuidOpcional,
   contaId: uuidOpcional,
   dataVencimento: dataOpcional,

@@ -19,7 +19,7 @@ type Props = {
 
 const statusLabels: Record<StatusOS, string> = {
   ABERTA: "Aberta", EM_ANALISE: "Em análise", AGUARDANDO_PECA: "Aguardando peça",
-  AGUARDANDO_APROVACAO: "Aguardando aprovação", EM_EXECUCAO: "Em execução",
+  AGUARDANDO_APROVACAO: "Aguardando aprovação", EM_EXECUCAO: "Em execução", AGUARDANDO_FATURAMENTO: "Aguardando faturamento",
   CONCLUIDA: "Concluída", AGUARDANDO_RETIRADA: "Aguardando retirada", ENTREGUE: "Entregue", CANCELADA: "Cancelada",
 };
 const checklistSchema = z.object({

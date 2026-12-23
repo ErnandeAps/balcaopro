@@ -22,6 +22,7 @@ const statusLabels: Record<StatusOS, string> = {
   AGUARDANDO_PECA: "Aguardando peça",
   AGUARDANDO_APROVACAO: "Aguardando aprovação",
   EM_EXECUCAO: "Em execução",
+  AGUARDANDO_FATURAMENTO: "Aguardando faturamento",
   CONCLUIDA: "Concluída",
   AGUARDANDO_RETIRADA: "Aguardando retirada",
   ENTREGUE: "Entregue",

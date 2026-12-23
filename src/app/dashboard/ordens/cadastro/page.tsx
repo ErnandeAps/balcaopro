@@ -32,10 +32,10 @@ const errors: Record<string, string> = {
 };
 const labels: Record<string, string> = {
   ABERTA: "Aberta", EM_ANALISE: "Em análise", AGUARDANDO_PECA: "Aguardando peça",
-  AGUARDANDO_APROVACAO: "Aguardando aprovação", EM_EXECUCAO: "Em execução",
+  AGUARDANDO_APROVACAO: "Aguardando aprovação", EM_EXECUCAO: "Em execução", AGUARDANDO_FATURAMENTO: "Aguardando faturamento",
   CONCLUIDA: "Concluída", AGUARDANDO_RETIRADA: "Aguardando retirada", ENTREGUE: "Entregue", CANCELADA: "Cancelada",
 };
-const statusOptions = ["ABERTA", "EM_ANALISE", "AGUARDANDO_PECA", "AGUARDANDO_APROVACAO", "EM_EXECUCAO", "CONCLUIDA", "CANCELADA"] as const;
+const statusOptions = ["ABERTA", "EM_ANALISE", "AGUARDANDO_PECA", "AGUARDANDO_APROVACAO", "EM_EXECUCAO", "AGUARDANDO_FATURAMENTO", "CONCLUIDA", "CANCELADA"] as const;
 const checklistSchema = z.object({ estado: z.string().nullish(), combustivel: z.string().nullish(), avarias: z.string().nullish(), acessorios: z.string().nullish() });
 const dia = (value: Date | null | undefined) => value ? value.toISOString().slice(0, 10) : "";
 
