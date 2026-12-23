@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { currency } from "@/lib/formats";
 import { filtroOrdensListagem, statusLabels } from "@/lib/ordens-listagem";
 import { perfisOrdens } from "@/lib/perfis-acesso";
 import { getEmpresaSelecionada, SubscriptionBlockedError } from "@/lib/tenant";
@@ -82,6 +83,7 @@ export default async function ListaOrdensImpressaoPage({ searchParams }: Props) 
             <th>Cliente</th>
             <th>Série</th>
             <th>Defeito relatado</th>
+            <th className={styles.valor}>Valor</th>
             <th>Status</th>
           </tr>
         </thead>
@@ -92,6 +94,7 @@ export default async function ListaOrdensImpressaoPage({ searchParams }: Props) 
             <td>{ordem.cliente.nomeRazao}</td>
             <td>{ordem.objeto?.tipo === "EQUIPAMENTO" ? ordem.objeto.identificadorPrincipal : "—"}</td>
             <td>{ordem.defeitoRelatado}</td>
+            <td className={styles.valor}>{currency.format(Number(ordem.valorTotal))}</td>
             <td>{statusLabels[ordem.status]}</td>
           </tr>)}
         </tbody>

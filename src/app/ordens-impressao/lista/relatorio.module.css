@@ -80,6 +80,11 @@
   white-space: nowrap;
 }
 
+.valor {
+  text-align: right;
+  white-space: nowrap;
+}
+
 .vazio {
   padding: 15mm 0;
   text-align: center;
