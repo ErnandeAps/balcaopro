@@ -2,27 +2,15 @@ import { ClipboardCheck, Search } from "lucide-react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { StatusOS } from "@prisma/client";
+import type { StatusOS } from "@prisma/client";
 import { auth } from "@/auth";
 import { getEmpresaSelecionada, SubscriptionBlockedError } from "@/lib/tenant";
 import { withTenantPageRole } from "@/lib/tenant-page";
 import { perfisOrdens } from "@/lib/perfis-acesso";
+import { filtroOrdensListagem, statusLabels } from "@/lib/ordens-listagem";
 
 type OrdensPageProps = {
   searchParams: Promise<{ q?: string; status?: string }>;
-};
-
-const statusLabels: Record<string, string> = {
-  ABERTA: "Aberta",
-  EM_ANALISE: "Em análise",
-  AGUARDANDO_PECA: "Aguardando peça",
-  AGUARDANDO_APROVACAO: "Aguardando aprovação",
-  EM_EXECUCAO: "Em execução",
-  AGUARDANDO_FATURAMENTO: "Aguardando faturamento",
-  CONCLUIDA: "Concluída",
-  AGUARDANDO_RETIRADA: "Aguardando retirada",
-  ENTREGUE: "Entregue",
-  CANCELADA: "Cancelada",
 };
 
 const statusStyles: Record<string, string> = {
@@ -49,26 +37,10 @@ export default async function OrdensPage({ searchParams }: OrdensPageProps) {
   if (!empresa) redirect("/dashboard");
 
   const { q, status } = await searchParams;
-  const selectedStatus = Object.values(StatusOS).find((value) => value === status);
-  const numero = q?.trim().replace(/^#/, "");
-  const numeroBusca = numero && /^[1-9]\d*$/.test(numero) && Number(numero) <= 2147483647 ? Number(numero) : null;
   const { ordens, perfil } = await withTenantPageRole(session.user.id, empresa.id, perfisOrdens, async (tx) => ({
     perfil: (await tx.usuarioEmpresa.findFirstOrThrow({ where: { usuarioId: session.user.id, empresaId: empresa.id, ativo: true }, select: { perfil: true } })).perfil,
     ordens: await tx.ordemServico.findMany({
-      where: {
-        empresaId: empresa.id,
-        ...(selectedStatus ? { status: selectedStatus } : {}),
-        ...(q
-          ? {
-              OR: [
-                ...(numeroBusca !== null ? [{ numeroSequencial: numeroBusca }] : []),
-                { defeitoRelatado: { contains: q, mode: "insensitive" as const } },
-                { cliente: { nomeRazao: { contains: q, mode: "insensitive" as const } } },
-                { objeto: { is: { tipo: "EQUIPAMENTO", identificadorPrincipal: { contains: q, mode: "insensitive" as const } } } },
-              ],
-            }
-          : {}),
-      },
+      where: filtroOrdensListagem(empresa.id, q, status),
       take: 100,
       orderBy: { dataEntrada: "desc" },
       include: {
@@ -80,6 +52,9 @@ export default async function OrdensPage({ searchParams }: OrdensPageProps) {
     if (error instanceof SubscriptionBlockedError) redirect("/assinatura-bloqueada");
     throw error;
   });
+  const parametrosImpressao = new URLSearchParams();
+  if (q?.trim()) parametrosImpressao.set("q", q.trim());
+  if (statusLabels[status as StatusOS]) parametrosImpressao.set("status", status as StatusOS);
 
   return (
     <div>
@@ -99,30 +74,39 @@ export default async function OrdensPage({ searchParams }: OrdensPageProps) {
             <h2 className="font-semibold text-slate-900">Ordens registradas</h2>
             <p className="mt-1 text-xs text-slate-500">Mostrando até 100 registros</p>
           </div>
-          <form action="/dashboard/ordens" className="flex flex-wrap gap-2" method="get">
-            <label className="relative">
-              <span className="sr-only">Buscar ordens</span>
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-              <input
-                className="w-52 rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-                defaultValue={q}
-                name="q"
-                placeholder="Número, cliente ou defeito"
-              />
-            </label>
-            <select
-              aria-label="Filtrar por status"
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600"
-              defaultValue={status ?? ""}
-              name="status"
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <form action="/dashboard/ordens" className="flex flex-wrap gap-2" method="get">
+              <label className="relative">
+                <span className="sr-only">Buscar ordens</span>
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                <input
+                  className="w-52 rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                  defaultValue={q}
+                  name="q"
+                  placeholder="Número, cliente ou defeito"
+                />
+              </label>
+              <select
+                aria-label="Filtrar por status"
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600"
+                defaultValue={status ?? ""}
+                name="status"
+              >
+                <option value="">Todos os status</option>
+                {Object.entries(statusLabels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+              <button className="secondary-button !px-3 !py-2" type="submit">Filtrar</button>
+            </form>
+            <Link
+              className="secondary-button !px-3 !py-2"
+              href={`/ordens-impressao/lista${parametrosImpressao.size ? `?${parametrosImpressao.toString()}` : ""}`}
+              target="_blank"
             >
-              <option value="">Todos os status</option>
-              {Object.entries(statusLabels).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-            <button className="secondary-button !px-3 !py-2" type="submit">Filtrar</button>
-          </form>
+              Imprimir lista
+            </Link>
+          </div>
         </div>
         {ordens.length === 0 ? (
           <div className="px-5 py-14 text-center">

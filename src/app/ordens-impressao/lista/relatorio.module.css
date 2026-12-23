@@ -1,0 +1,114 @@
+.pagina {
+  min-height: 100vh;
+  padding: 20px;
+  background: #e2e8f0;
+  color: #111;
+}
+
+.acoes {
+  width: min(100%, 297mm);
+  margin: 0 auto 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.orientacao {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: #475569;
+}
+
+.documento {
+  width: 100%;
+  max-width: 297mm;
+  min-height: 190mm;
+  margin: 0 auto;
+  padding: 10mm;
+  background: white;
+  font: 9pt/1.3 Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.cabecalho {
+  padding-bottom: 4mm;
+  border-bottom: 2px solid #253b4c;
+  text-align: center;
+}
+
+.cabecalho h1 {
+  font-size: 14pt;
+  font-weight: bold;
+}
+
+.cabecalho h2 {
+  margin-top: 3mm;
+  color: #142a39;
+  font-size: 15pt;
+  font-weight: bold;
+}
+
+.tabela {
+  width: 100%;
+  margin-top: 5mm;
+  border-collapse: collapse;
+}
+
+.tabela th,
+.tabela td {
+  padding: 2mm;
+  border-bottom: 1px solid #cbd5e1;
+  vertical-align: top;
+  text-align: left;
+}
+
+.tabela th {
+  border-bottom: 2px solid #64748b;
+  font-size: 8pt;
+  text-transform: uppercase;
+}
+
+.tabela tr {
+  break-inside: avoid;
+}
+
+.tabela th:first-child,
+.tabela td:first-child,
+.tabela th:nth-child(2),
+.tabela td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.vazio {
+  padding: 15mm 0;
+  text-align: center;
+  color: #475569;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+
+  .pagina {
+    min-height: 0;
+    padding: 0;
+    background: white;
+  }
+
+  .acoes {
+    display: none;
+  }
+
+  .documento {
+    max-width: none;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .tabela thead {
+    display: table-header-group;
+  }
+}
